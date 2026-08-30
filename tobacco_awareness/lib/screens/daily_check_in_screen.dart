@@ -279,7 +279,7 @@ class _DailyCheckInScreenState extends ConsumerState<DailyCheckInScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 _sectionLabel(Icons.edit_note_rounded,
-                                    "আজকের অনুভূতি লিখুন"),
+                                    "আজকের অনুভূতি লিখুন (ঐচ্ছিক)"),
                                 const SizedBox(height: 12),
                                 TextField(
                                   controller: _reflectionController,
@@ -290,7 +290,7 @@ class _DailyCheckInScreenState extends ConsumerState<DailyCheckInScreen>
                                       color: Color(0xFF1A1A2E)),
                                   decoration: InputDecoration(
                                     hintText:
-                                        "আজকের দিনটি কেমন ছিল? (সর্বোচ্চ ১০০ অক্ষর)",
+                                        "আজকের দিনটি কেমন ছিল? (ঐচ্ছিক, সর্বোচ্চ ১০০ অক্ষর)",
                                     hintStyle:
                                         TextStyle(color: Colors.grey[400]),
                                     fillColor: const Color(0xFFF8F9FA),
@@ -325,48 +325,65 @@ class _DailyCheckInScreenState extends ConsumerState<DailyCheckInScreen>
                             width: double.infinity,
                             height: 54,
                             child: ElevatedButton(
-                              onPressed: checkInProviderData.usedTobacco == null
-                                  ? null
-                                  : () async {
-                                      final messenger = ScaffoldMessenger.of(context);
-                                      final navigator = Navigator.of(context);
-                                      final noteText = _reflectionController.text.trim();
-                                      if (noteText.length > 100) {
-                                        messenger.showSnackBar(const SnackBar(
-                                          backgroundColor: Colors.red,
-                                          content: Text("আজকের অনুভূতি বা নোট ১০০ অক্ষরের বেশি হতে পারবে না!"),
-                                        ));
-                                        return;
-                                      }
-                                      try {
-                                        await ref.read(checkInProvider).submitCheckIn(
-                                          note: noteText.isNotEmpty ? noteText : null,
-                                        );
-                                        ref.read(gamificationProvider).loadGamificationData();
-                                        if (mounted) {
-                                          messenger.showSnackBar(const SnackBar(
-                                              content: Text(
-                                                  "চেক-ইন সম্পন্ন হয়েছে! ✅")));
-                                          navigator.pop();
-                                        }
-                                      } catch (e) {
-                                        if (mounted) {
-                                          final errStr = e.toString().replaceAll("Exception: ", "");
-                                          messenger.showSnackBar(SnackBar(
-                                              backgroundColor: Colors.red,
-                                              content: Text("চেক-ইন ব্যর্থ হয়েছে: $errStr")));
-                                        }
-                                      }
-                                    },
+                              onPressed: () async {
+                                final messenger = ScaffoldMessenger.of(context);
+                                final navigator = Navigator.of(context);
+
+                                if (checkInProviderData.usedTobacco == null) {
+                                  messenger.showSnackBar(const SnackBar(
+                                    backgroundColor: Colors.red,
+                                    content: Text("আজকে তামাক ব্যবহার করেছেন কি না তা নির্বাচন করুন!"),
+                                  ));
+                                  return;
+                                }
+
+                                if (checkInProviderData.selectedMood == null) {
+                                  messenger.showSnackBar(const SnackBar(
+                                    backgroundColor: Colors.red,
+                                    content: Text("অনুগ্রহ করে আপনার মনের অবস্থা (মুড) নির্বাচন করুন!"),
+                                  ));
+                                  return;
+                                }
+
+                                final noteText = _reflectionController.text.trim();
+                                if (noteText.length > 100) {
+                                  messenger.showSnackBar(const SnackBar(
+                                    backgroundColor: Colors.red,
+                                    content: Text("আজকের অনুভূতি বা নোট ১০০ অক্ষরের বেশি হতে পারবে না!"),
+                                  ));
+                                  return;
+                                }
+
+                                try {
+                                  await ref.read(checkInProvider).submitCheckIn(
+                                    note: noteText.isNotEmpty ? noteText : null,
+                                  );
+                                  ref.read(gamificationProvider).loadGamificationData();
+                                  if (mounted) {
+                                    messenger.showSnackBar(const SnackBar(
+                                        content: Text(
+                                            "চেক-ইন সম্পন্ন হয়েছে! ✅")));
+                                    navigator.pop();
+                                  }
+                                } catch (e) {
+                                  if (mounted) {
+                                    final errStr = e.toString().replaceAll("Exception: ", "");
+                                    messenger.showSnackBar(SnackBar(
+                                        backgroundColor: Colors.red,
+                                        content: Text("চেক-ইন ব্যর্থ হয়েছে: $errStr")));
+                                  }
+                                }
+                              },
                               style: ElevatedButton.styleFrom(
-                                backgroundColor:
-                                    checkInProviderData.usedTobacco == null
-                                        ? Colors.grey[300]
-                                        : const Color(0xFF00A36C),
+                                backgroundColor: (checkInProviderData.usedTobacco != null &&
+                                        checkInProviderData.selectedMood != null)
+                                    ? const Color(0xFF00A36C)
+                                    : Colors.grey[400],
                                 foregroundColor: Colors.white,
-                                elevation: checkInProviderData.usedTobacco == null
-                                    ? 0
-                                    : 4,
+                                elevation: (checkInProviderData.usedTobacco != null &&
+                                        checkInProviderData.selectedMood != null)
+                                    ? 4
+                                    : 0,
                                 shadowColor: const Color(0xFF00A36C)
                                     .withValues(alpha: 0.4),
                                 shape: RoundedRectangleBorder(
