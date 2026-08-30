@@ -12,7 +12,8 @@ class MoneySaverService {
   factory MoneySaverService() => _instance;
   MoneySaverService._internal();
 
-  /// Maximum allowed amount for savings goal or money add
+  /// Minimum and Maximum allowed amount for savings goal or money add
+  static const int minGoalAmount = 5;
   static const int maxAmountLimit = 10000;
 
   /// Fetch savings records safely
@@ -93,11 +94,10 @@ class MoneySaverService {
     return true;
   }
 
-  /// Post new savings goal with max 10,000 TK limit check
+  /// Post new savings goal with 5 TK min and 10,000 TK max limit check
   Future<bool> addGoal({required String title, required int targetAmount}) async {
-    // Enforce 10,000 TK max limit rule
-    final safeTarget = targetAmount > maxAmountLimit ? maxAmountLimit : targetAmount;
-    if (title.isEmpty || safeTarget <= 0) return false;
+    final safeTarget = targetAmount.clamp(minGoalAmount, maxAmountLimit);
+    if (title.trim().isEmpty || targetAmount < minGoalAmount || targetAmount > maxAmountLimit) return false;
 
     final userId = BackendService.userId ?? 'guest';
     if (userId != 'guest' && BackendService.token != null) {

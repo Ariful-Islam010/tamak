@@ -32,7 +32,10 @@ class _MoneySaverScreenState extends ConsumerState<MoneySaverScreen> {
               TextField(
                 controller: amountController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(hintText: "লক্ষ্য পরিমাণ (৳)"),
+                decoration: const InputDecoration(
+                  hintText: "লক্ষ্য পরিমাণ (৳৫ - ৳১০,০০০)",
+                  prefixText: "৳ ",
+                ),
               ),
             ],
           ),
@@ -46,20 +49,20 @@ class _MoneySaverScreenState extends ConsumerState<MoneySaverScreen> {
                 final title = titleController.text.trim();
                 final int? amount = int.tryParse(amountController.text.trim());
                 
-                if (title.length < 3 || title.length > 20) {
+                if (title.length < 2 || title.length > 20) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text("স্বপ্নের নাম ৩ থেকে ২০ অক্ষরের মধ্যে হতে হবে!"),
+                      content: Text("স্বপ্নের নাম ২ থেকে ২০ অক্ষরের মধ্যে হতে হবে!"),
                       backgroundColor: AppTheme.errorColor,
                     ),
                   );
                   return;
                 }
 
-                if (amount == null || amount <= 0) {
+                if (amount == null || amount < 5 || amount > 10000) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text("সঠিক টাকার পরিমাণ টাইপ করুন (০ এর বেশি)!"),
+                      content: Text("স্বপ্নের লক্ষ্য পরিমাণ ৫ টাকা থেকে সর্বোচ্চ ১০,০০০ টাকার মধ্যে হতে হবে!"),
                       backgroundColor: AppTheme.errorColor,
                     ),
                   );
@@ -89,7 +92,7 @@ class _MoneySaverScreenState extends ConsumerState<MoneySaverScreen> {
             controller: amountController,
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(
-              hintText: "যেমন: ৫০",
+              hintText: "যেমন: ৫০ (সর্বোচ্চ ১০,০০০)",
               prefixText: "৳ ",
             ),
           ),
@@ -101,10 +104,10 @@ class _MoneySaverScreenState extends ConsumerState<MoneySaverScreen> {
             ElevatedButton(
               onPressed: () {
                 final int? amount = int.tryParse(amountController.text.trim());
-                if (amount == null || amount <= 0) {
+                if (amount == null || amount <= 0 || amount > 10000) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text("সঠিক টাকার পরিমাণ টাইপ করুন (০ এর বেশি)!"),
+                      content: Text("সঠিক টাকার পরিমাণ টাইপ করুন (১ থেকে সর্বোচ্চ ১০,০০০ টাকা)!"),
                       backgroundColor: AppTheme.errorColor,
                     ),
                   );
@@ -254,9 +257,16 @@ class _MoneySaverScreenState extends ConsumerState<MoneySaverScreen> {
   }
 
   Widget _buildWishlistCard(BuildContext context, String title, IconData icon, int targetAmount, Color color, int allocatedSavings) {
-    double progress = allocatedSavings / targetAmount;
-    if (progress > 1.0) progress = 1.0;
-    bool isCompleted = progress >= 1.0;
+    double progress = 0.0;
+    if (targetAmount > 0) {
+      progress = allocatedSavings / targetAmount;
+      if (progress.isNaN || progress.isInfinite || progress < 0.0) {
+        progress = 0.0;
+      } else if (progress > 1.0) {
+        progress = 1.0;
+      }
+    }
+    bool isCompleted = targetAmount > 0 && allocatedSavings >= targetAmount;
 
     final String targetStr = targetAmount.toString()
         .replaceAll('0', '০').replaceAll('1', '১').replaceAll('2', '২')

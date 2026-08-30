@@ -266,10 +266,10 @@ class _SosEmergencyScreenState extends State<SosEmergencyScreen>
               final name = nameCtrl.text.trim();
               final number = numCtrl.text.trim().replaceAll(' ', '');
               
-              if (name.length < 3 || name.length > 20) {
+              if (name.length < 2 || name.length > 20) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('বন্ধুর নাম ৩ থেকে ২০ অক্ষরের মধ্যে হতে হবে!'),
+                    content: Text('বন্ধুর নাম ২ থেকে ২০ অক্ষরের মধ্যে হতে হবে!'),
                     backgroundColor: AppTheme.errorColor,
                   ),
                 );

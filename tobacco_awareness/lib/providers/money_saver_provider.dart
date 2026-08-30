@@ -77,7 +77,7 @@ class MoneySaverProvider extends ChangeNotifier {
           "icon": Icons.star,
           "target": (e["target"] as num?)?.toInt() ?? 0,
           "color": Color(e["color"] as int? ?? Colors.blue.toARGB32()),
-        }).toList();
+        }).where((d) => (d["title"] as String).isNotEmpty && (d["target"] as int) > 0).toList();
       } else {
         _dreams = [];
       }
@@ -161,27 +161,26 @@ class MoneySaverProvider extends ChangeNotifier {
     return false;
   }
 
-  /// Add dream/goal with max 10,000 TK limit check
+  /// Add dream/goal with 5 TK min and 10,000 TK max limit check
   Future<bool> addDream(String title, int targetAmount, Color color) async {
     if (hasUnachievedDream) {
       return false;
     }
-    // Cap targetAmount at max 10,000 TK limit
-    int safeTarget = targetAmount > MoneySaverService.maxAmountLimit ? MoneySaverService.maxAmountLimit : targetAmount;
-    if (title.isNotEmpty && safeTarget > 0) {
-      _dreams.insert(0, {
-        "title": title,
-        "icon": Icons.star,
-        "target": safeTarget,
-        "color": color,
-      });
-
-      await MoneySaverService().addGoal(title: title, targetAmount: safeTarget);
-
-      await _saveData();
-      notifyListeners();
-      return true;
+    if (title.trim().isEmpty || targetAmount < MoneySaverService.minGoalAmount || targetAmount > MoneySaverService.maxAmountLimit) {
+      return false;
     }
-    return false;
+    int safeTarget = targetAmount.clamp(MoneySaverService.minGoalAmount, MoneySaverService.maxAmountLimit);
+    _dreams.insert(0, {
+      "title": title.trim(),
+      "icon": Icons.star,
+      "target": safeTarget,
+      "color": color,
+    });
+
+    await MoneySaverService().addGoal(title: title.trim(), targetAmount: safeTarget);
+
+    await _saveData();
+    notifyListeners();
+    return true;
   }
 }

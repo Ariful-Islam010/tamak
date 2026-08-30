@@ -60,10 +60,10 @@ class _ProfileAssessmentScreenState extends ConsumerState<ProfileAssessmentScree
     switch (_currentPage) {
       case 0: // Name - MUST be entered
         final nameVal = _nameController.text.trim();
-        if (nameVal.length < 3 || nameVal.length > 20) {
+        if (nameVal.length < 2 || nameVal.length > 20) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text("আপনার নাম অন্তত ৩ থেকে সর্বোচ্চ ২০ অক্ষরের হতে হবে!"),
+              content: Text("আপনার নাম অন্তত ২ থেকে সর্বোচ্চ ২০ অক্ষরের হতে হবে!"),
               backgroundColor: AppTheme.errorColor,
               behavior: SnackBarBehavior.floating,
             ),

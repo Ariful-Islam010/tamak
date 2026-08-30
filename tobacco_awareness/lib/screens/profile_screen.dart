@@ -321,10 +321,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           final ageText = ageController.text.trim();
                           final int? ageVal = int.tryParse(ageText);
 
-                          if (nameText.length < 3 || nameText.length > 20) {
+                          if (nameText.length < 2 || nameText.length > 20) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text("নাম অন্তত ৩ থেকে সর্বোচ্চ ২০ অক্ষরের হতে হবে!"),
+                                content: Text("নাম অন্তত ২ থেকে সর্বোচ্চ ২০ অক্ষরের হতে হবে!"),
                                 backgroundColor: AppTheme.errorColor,
                               ),
                             );

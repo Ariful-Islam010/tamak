@@ -17,7 +17,8 @@ class SavingsGoalModel {
     this.icon = Icons.star,
   });
 
-  /// Enforces maximum 10,000 TK constraint
+  /// Enforces 5 TK min and 10,000 TK max constraints
+  static const int minGoalAmount = 5;
   static const int maxGoalAmount = 10000;
 
   factory SavingsGoalModel.fromJson(Map<String, dynamic>? json) {
