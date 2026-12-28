@@ -6,8 +6,55 @@ const { requireAuth } = require('../middleware/auth');
 
 const groq = new Groq({ apiKey: config.GROQ_API_KEY });
 
+// Ordered priority list of active Groq chat models (llama-3.3-70b-versatile was deprecated Aug 2026)
+const GROQ_MODELS = [
+  process.env.GROQ_MODEL,
+  'openai/gpt-oss-120b',
+  'qwen/qwen3.8-27b',
+  'openai/gpt-oss-20b',
+].filter(Boolean);
+
+function stripReasoningAndFences(text) {
+  if (!text || typeof text !== 'string') return '';
+  return text
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+}
+
+async function createChatCompletionWithFallback(params) {
+  let lastError;
+  for (const model of GROQ_MODELS) {
+    try {
+      const completion = await groq.chat.completions.create({
+        ...params,
+        model,
+      });
+      return { completion, model };
+    } catch (err) {
+      lastError = err;
+      const errCode = err?.error?.error?.code || err?.error?.code || err?.code;
+      const status = err?.status;
+      console.warn(`[Groq AI] Model ${model} failed (status=${status}, code=${errCode}): ${err?.message}`);
+      // Retry next model on model_not_found, 404, decommissioned, or unsupported param errors
+      if (
+        status === 404 ||
+        status === 400 ||
+        status === 429 ||
+        errCode === 'model_not_found' ||
+        errCode === 'model_decommissioned'
+      ) {
+        continue;
+      }
+      continue;
+    }
+  }
+  throw lastError || new Error('All configured Groq AI models failed');
+}
+
 /**
- * Generate a specific chunk of days (max 20 days per chunk) using Groq llama-3.3-70b-versatile
+ * Generate a specific chunk of days (max 20 days per chunk) using active Groq model with fallback
  */
 async function generatePlanChunk({ startDay, endDay, totalDays, age, gender }) {
   const isFirstChunk = startDay === 1;
@@ -44,8 +91,7 @@ CRITICAL INSTRUCTIONS:
 - Return ONLY a valid JSON object with a single key "plans" that contains the array of these day objects.
 `;
 
-  const chatCompletion = await groq.chat.completions.create({
-    model: 'llama-3.3-70b-versatile',
+  const { completion: chatCompletion, model } = await createChatCompletionWithFallback({
     messages: [
       {
         role: 'system',
@@ -57,7 +103,9 @@ CRITICAL INSTRUCTIONS:
     temperature: 0.6,
   });
 
-  const content = chatCompletion.choices[0]?.message?.content || '{}';
+  console.log(`[AI Plan Generation] Completed Days ${startDay}-${endDay} using ${model}`);
+  const rawContent = chatCompletion.choices[0]?.message?.content || '{}';
+  const content = stripReasoningAndFences(rawContent);
   const parsed = JSON.parse(content);
   return Array.isArray(parsed.plans) ? parsed.plans : (Array.isArray(parsed) ? parsed : []);
 }
@@ -101,8 +149,7 @@ router.post('/get-sos-advice', requireAuth, async (req, res) => {
   try {
     const { triggerReason } = req.body;
 
-    const chatCompletion = await groq.chat.completions.create({
-      model: 'llama-3.3-70b-versatile',
+    const { completion: chatCompletion, model } = await createChatCompletionWithFallback({
       messages: [
         {
           role: 'system',
@@ -114,10 +161,11 @@ router.post('/get-sos-advice', requireAuth, async (req, res) => {
         },
       ],
       temperature: 0.7,
-      max_tokens: 200,
+      max_tokens: 600,
     });
 
-    const advice = chatCompletion.choices[0]?.message?.content?.trim() || '';
+    console.log(`[AI SOS Advice] Responded using ${model}`);
+    const advice = stripReasoningAndFences(chatCompletion.choices[0]?.message?.content || '');
     return res.json({ advice });
   } catch (error) {
     console.error('Error calling Groq SOS:', error);
