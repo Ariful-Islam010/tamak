@@ -56,14 +56,17 @@ class CheckInProvider extends ChangeNotifier {
       notifyListeners();
 
       try {
-        final quitDateStr =
-            await HiveHelper().getSetting('user_quit_date_$userId');
-        final quitDate =
-            quitDateStr != null ? DateTime.tryParse(quitDateStr) : null;
-        await NotificationService().scheduleEveningCheckIn(
-          quitDate: quitDate,
-          forceTomorrow: _hasCheckedInToday,
-        );
+        final notifEnabled = HiveHelper().getBool('notifications_enabled') ?? true;
+        if (notifEnabled) {
+          final quitDateStr =
+              await HiveHelper().getSetting('user_quit_date_$userId');
+          final quitDate =
+              quitDateStr != null ? DateTime.tryParse(quitDateStr) : null;
+          await NotificationService().scheduleEveningCheckIn(
+            quitDate: quitDate,
+            forceTomorrow: _hasCheckedInToday,
+          );
+        }
       } catch (e) {
         debugPrint("Error scheduling evening check-in notification: $e");
       }
@@ -206,14 +209,17 @@ class CheckInProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final quitDateStr =
-          await HiveHelper().getSetting('user_quit_date_$userId');
-      final quitDate =
-          quitDateStr != null ? DateTime.tryParse(quitDateStr) : null;
-      await NotificationService().scheduleEveningCheckIn(
-        quitDate: quitDate,
-        forceTomorrow: true,
-      );
+      final notifEnabled = HiveHelper().getBool('notifications_enabled') ?? true;
+      if (notifEnabled) {
+        final quitDateStr =
+            await HiveHelper().getSetting('user_quit_date_$userId');
+        final quitDate =
+            quitDateStr != null ? DateTime.tryParse(quitDateStr) : null;
+        await NotificationService().scheduleEveningCheckIn(
+          quitDate: quitDate,
+          forceTomorrow: true,
+        );
+      }
     } catch (e) {
       debugPrint("Error scheduling notification after submitCheckIn: $e");
     }

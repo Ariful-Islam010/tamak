@@ -71,10 +71,13 @@ class QuitPlanProvider extends ChangeNotifier {
 
       // Reschedule reminders safely without blocking plan sync
       try {
-        await NotificationService()
-            .schedulePlanCompletionReminder(hasAnsweredToday: _hasAnsweredToday);
-        await NotificationService()
-            .scheduleViewPlanReminder(hasAnsweredToday: _hasAnsweredToday);
+        final notifEnabled = HiveHelper().getBool('notifications_enabled') ?? true;
+        if (notifEnabled) {
+          await NotificationService()
+              .schedulePlanCompletionReminder(hasAnsweredToday: _hasAnsweredToday);
+          await NotificationService()
+              .scheduleViewPlanReminder(hasAnsweredToday: _hasAnsweredToday);
+        }
       } catch (e) {
         debugPrint('Notification scheduling error: $e');
       }
@@ -143,8 +146,18 @@ class QuitPlanProvider extends ChangeNotifier {
         }
       }
 
-      if (storedPlan != null) {
-        _dailyPlans = jsonDecode(storedPlan);
+      if (storedPlan != null && storedPlan.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(storedPlan);
+          if (decoded is List && decoded.isNotEmpty) {
+            _dailyPlans = decoded;
+          } else {
+            _dailyPlans = List.from(FallbackConstants.quitPlans);
+          }
+        } catch (e) {
+          debugPrint("Error decoding stored quit plan: $e");
+          _dailyPlans = List.from(FallbackConstants.quitPlans);
+        }
       } else {
         _dailyPlans = List.from(FallbackConstants.quitPlans);
       }
@@ -258,11 +271,18 @@ class QuitPlanProvider extends ChangeNotifier {
         lastStartedDate: lastStartedDate,
       );
 
-      // Reschedule reminders
-      await NotificationService()
-          .schedulePlanCompletionReminder(hasAnsweredToday: true);
-      await NotificationService()
-          .scheduleViewPlanReminder(hasAnsweredToday: true);
+      // Reschedule reminders safely
+      try {
+        final notifEnabled = HiveHelper().getBool('notifications_enabled') ?? true;
+        if (notifEnabled) {
+          await NotificationService()
+              .schedulePlanCompletionReminder(hasAnsweredToday: true);
+          await NotificationService()
+              .scheduleViewPlanReminder(hasAnsweredToday: true);
+        }
+      } catch (e) {
+        debugPrint("Error scheduling plan notification after submitPlanResponse: $e");
+      }
 
       notifyListeners();
     } catch (e) {

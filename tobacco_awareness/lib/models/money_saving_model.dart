@@ -27,14 +27,18 @@ class SavingsGoalModel {
     }
     final rawTarget = json['target'] ?? json['target_amount'];
     int target = 0;
-    if (rawTarget is num) target = rawTarget.toInt();
-    if (rawTarget is String) target = int.tryParse(rawTarget) ?? 0;
+    if (rawTarget is num) target = rawTarget.round();
+    if (rawTarget is String) {
+      target = int.tryParse(rawTarget) ?? (double.tryParse(rawTarget)?.round() ?? 0);
+    }
     if (target > maxGoalAmount) target = maxGoalAmount;
 
     final rawCurrent = json['current_amount'];
     int current = 0;
-    if (rawCurrent is num) current = rawCurrent.toInt();
-    if (rawCurrent is String) current = int.tryParse(rawCurrent) ?? 0;
+    if (rawCurrent is num) current = rawCurrent.round();
+    if (rawCurrent is String) {
+      current = int.tryParse(rawCurrent) ?? (double.tryParse(rawCurrent)?.round() ?? 0);
+    }
 
     final isComp = json['is_completed'] == true || json['is_completed'] == 1;
 
@@ -82,10 +86,15 @@ class MoneySavingRecord {
         date: DateTime.now(),
       );
     }
+    final rawAmount = json['amount'];
+    double parsedAmount = 0.0;
+    if (rawAmount is num) parsedAmount = rawAmount.toDouble();
+    if (rawAmount is String) parsedAmount = double.tryParse(rawAmount) ?? 0.0;
+
     return MoneySavingRecord(
       id: json['id']?.toString() ?? '',
       userId: json['user_id']?.toString() ?? '',
-      amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      amount: parsedAmount,
       date: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),

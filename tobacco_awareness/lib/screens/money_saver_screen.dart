@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../theme/app_theme.dart';
 import '../providers/money_saver_provider.dart';
+import '../providers/gamification_provider.dart';
+import '../utils/number_utils.dart';
 
 class MoneySaverScreen extends ConsumerStatefulWidget {
   const MoneySaverScreen({super.key});
@@ -15,62 +17,97 @@ class _MoneySaverScreenState extends ConsumerState<MoneySaverScreen> {
   void _showAddDreamDialog() {
     final TextEditingController titleController = TextEditingController();
     final TextEditingController amountController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
 
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogCtx) {
         return AlertDialog(
-          title: const Text("নতুন স্বপ্ন যোগ করুন"),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Row(
             children: [
-              TextField(
-                controller: titleController,
-                decoration: const InputDecoration(hintText: "স্বপ্নের নাম (যেমন: সাইকেল)"),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: amountController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  hintText: "লক্ষ্য পরিমাণ (৳৫ - ৳১০,০০০)",
-                  prefixText: "৳ ",
-                ),
-              ),
+              Icon(Icons.stars_rounded, color: AppTheme.primaryBlue, size: 26),
+              SizedBox(width: 8),
+              Text("নতুন স্বপ্ন যোগ করুন"),
             ],
+          ),
+          content: Form(
+            key: formKey,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: titleController,
+                  decoration: const InputDecoration(
+                    labelText: "স্বপ্নের নাম",
+                    hintText: "যেমন: সাইকেল বা হাতঘড়ি",
+                    prefixIcon: Icon(Icons.drive_file_rename_outline),
+                  ),
+                  validator: (val) {
+                    final text = val?.trim() ?? "";
+                    if (text.isEmpty) {
+                      return "স্বপ্নের নাম প্রদান করা আবশ্যক!";
+                    }
+                    if (text.length < 2 || text.length > 30) {
+                      return "স্বপ্নের নাম ২ থেকে ৩০ অক্ষরের মধ্যে হতে হবে!";
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: amountController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: "লক্ষ্য পরিমাণ (৳৫ - ৳১০,০০০)",
+                    hintText: "যেমন: ৫০০ বা 1000",
+                    prefixText: "৳ ",
+                    prefixIcon: Icon(Icons.savings_outlined),
+                  ),
+                  validator: (val) {
+                    final text = val?.trim() ?? "";
+                    if (text.isEmpty) {
+                      return "টাকার পরিমাণ প্রদান করুন!";
+                    }
+                    final amount = NumberUtils.tryParse(text);
+                    if (amount == null || amount < 5 || amount > 10000) {
+                      return "৫ টাকা থেকে সর্বোচ্চ ১০,০০০ টাকার মধ্যে হতে হবে!";
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("বাতিল"),
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: const Text("বাতিল", style: TextStyle(color: Colors.grey)),
             ),
             ElevatedButton(
-              onPressed: () {
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.primaryGreen,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () async {
+                if (!formKey.currentState!.validate()) return;
                 final title = titleController.text.trim();
-                final int? amount = int.tryParse(amountController.text.trim());
-                
-                if (title.length < 2 || title.length > 20) {
+                final int amount = NumberUtils.tryParse(amountController.text.trim())!;
+
+                final success = await ref.read(moneySaverProvider).addDream(title, amount, AppTheme.primaryBlue);
+                if (dialogCtx.mounted) {
+                  Navigator.pop(dialogCtx);
+                }
+                if (mounted && !success) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text("স্বপ্নের নাম ২ থেকে ২০ অক্ষরের মধ্যে হতে হবে!"),
+                      content: Text("পূর্বের স্বপ্নটি পূরণ না হওয়া পর্যন্ত নতুন স্বপ্ন যোগ করা যাবে না।"),
                       backgroundColor: AppTheme.errorColor,
                     ),
                   );
-                  return;
                 }
-
-                if (amount == null || amount < 5 || amount > 10000) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text("স্বপ্নের লক্ষ্য পরিমাণ ৫ টাকা থেকে সর্বোচ্চ ১০,০০০ টাকার মধ্যে হতে হবে!"),
-                      backgroundColor: AppTheme.errorColor,
-                    ),
-                  );
-                  return;
-                }
-
-                ref.read(moneySaverProvider).addDream(title, amount, AppTheme.primaryBlue);
-                Navigator.pop(context);
               },
               child: const Text("যোগ করুন"),
             ),
@@ -82,45 +119,177 @@ class _MoneySaverScreenState extends ConsumerState<MoneySaverScreen> {
 
   void _showAddMoneyDialog() {
     final TextEditingController amountController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
 
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogCtx) {
         return AlertDialog(
-          title: const Text("টাকা যোগ করুন"),
-          content: TextField(
-            controller: amountController,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              hintText: "যেমন: ৫০ (সর্বোচ্চ ১০,০০০)",
-              prefixText: "৳ ",
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Row(
+            children: [
+              Icon(Icons.add_card_rounded, color: AppTheme.primaryGreen, size: 26),
+              SizedBox(width: 8),
+              Text("টাকা যোগ করুন"),
+            ],
+          ),
+          content: Form(
+            key: formKey,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            child: TextFormField(
+              controller: amountController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: "জমানো টাকা (৳১ - ৳১০,০০০)",
+                hintText: "যেমন: ৫০ বা 100",
+                prefixText: "৳ ",
+                prefixIcon: Icon(Icons.attach_money),
+              ),
+              validator: (val) {
+                final text = val?.trim() ?? "";
+                if (text.isEmpty) {
+                  return "টাকার পরিমাণ প্রদান করুন!";
+                }
+                final amount = NumberUtils.tryParse(text);
+                if (amount == null || amount <= 0 || amount > 10000) {
+                  return "সঠিক পরিমাণ টাইপ করুন (১ থেকে সর্বোচ্চ ১০,০০০ টাকা)!";
+                }
+                return null;
+              },
             ),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("বাতিল"),
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: const Text("বাতিল", style: TextStyle(color: Colors.grey)),
             ),
             ElevatedButton(
-              onPressed: () {
-                final int? amount = int.tryParse(amountController.text.trim());
-                if (amount == null || amount <= 0 || amount > 10000) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text("সঠিক টাকার পরিমাণ টাইপ করুন (১ থেকে সর্বোচ্চ ১০,০০০ টাকা)!"),
-                      backgroundColor: AppTheme.errorColor,
-                    ),
-                  );
-                  return;
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.primaryGreen,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () async {
+                if (!formKey.currentState!.validate()) return;
+                final int amount = NumberUtils.tryParse(amountController.text.trim())!;
+                final success = await ref.read(moneySaverProvider).addMoney(amount);
+                if (dialogCtx.mounted) {
+                  Navigator.pop(dialogCtx);
                 }
-                ref.read(moneySaverProvider).addMoney(amount);
-                Navigator.pop(context);
+                if (mounted) {
+                  if (success) {
+                    ref.read(gamificationProvider).loadGamificationData();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text("৳${NumberUtils.toBengali(amount)} টাকা সফলভাবে যোগ করা হয়েছে! 🎯"),
+                        backgroundColor: AppTheme.primaryGreen,
+                      ),
+                    );
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text("আজকের জন্য টাকা যোগ করা হয়ে গেছে!"),
+                        backgroundColor: AppTheme.errorColor,
+                      ),
+                    );
+                  }
+                }
               },
               child: const Text("যোগ করুন"),
             ),
           ],
         );
       },
+    );
+  }
+
+  void _showMustAddDreamFirstDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.stars_rounded, color: AppTheme.accentOrange, size: 28),
+            SizedBox(width: 8),
+            Text("আগে স্বপ্ন যোগ করুন"),
+          ],
+        ),
+        content: const Text(
+          "টাকা জমানো শুরু করার আগে একটি লক্ষ্য বা স্বপ্ন সেট করুন!\n\nস্বপ্ন তৈরি হলে প্রতিদিনের বাঁচানো টাকা সেই স্বপ্ন পূরণে জমা হবে।",
+          style: TextStyle(height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("বাতিল", style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.primaryGreen,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              _showAddDreamDialog();
+            },
+            child: const Text("প্রথম স্বপ্ন যোগ করুন"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showUnachievedDreamDialog(MoneySaverProvider moneyProvider) {
+    final allocations = moneyProvider.getAllocatedSavings();
+    String currentDreamTitle = "বর্তমান স্বপ্ন";
+    int remainingTk = 0;
+    for (int i = 0; i < moneyProvider.dreams.length; i++) {
+      final target = moneyProvider.dreams[i]["target"] as int? ?? 0;
+      if (allocations[i] < target) {
+        currentDreamTitle = moneyProvider.dreams[i]["title"] as String? ?? "বর্তমান স্বপ্ন";
+        remainingTk = target - allocations[i];
+        break;
+      }
+    }
+    final remainingStr = NumberUtils.toBengali(remainingTk);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.info_outline, color: AppTheme.primaryBlue, size: 28),
+            SizedBox(width: 8),
+            Text("আগের স্বপ্ন পূরণ করুন"),
+          ],
+        ),
+        content: Text(
+          "আপনার '$currentDreamTitle' স্বপ্নটি পূরণ হতে এখনো ৳$remainingStr বাকি আছে।\n\nস্বপ্নটি সম্পূর্ণ পূরণ হলে আপনি পরবর্তী নতুন স্বপ্ন যোগ করতে পারবেন!",
+          style: const TextStyle(height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("ঠিক আছে"),
+          ),
+          if (!moneyProvider.hasAddedMoneyToday)
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.primaryGreen,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () {
+                Navigator.pop(ctx);
+                _showAddMoneyDialog();
+              },
+              child: const Text("টাকা যোগ করুন"),
+            ),
+        ],
+      ),
     );
   }
 
@@ -176,20 +345,30 @@ class _MoneySaverScreenState extends ConsumerState<MoneySaverScreen> {
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton.icon(
-                    onPressed: moneyProvider.hasAddedMoneyToday
-                        ? () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text("আজকের জন্য টাকা যোগ করা হয়ে গেছে! আগামীকাল আবার যোগ করতে পারবেন।"),
-                                backgroundColor: AppTheme.errorColor,
-                              ),
-                            );
-                          }
-                        : _showAddMoneyDialog,
-                    icon: Icon(Icons.add, color: moneyProvider.hasAddedMoneyToday ? Colors.grey : AppTheme.primaryGreen),
+                    onPressed: () {
+                      if (moneyProvider.dreams.isEmpty) {
+                        _showMustAddDreamFirstDialog();
+                      } else if (moneyProvider.hasAddedMoneyToday) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text("আজকের জন্য টাকা যোগ করা হয়ে গেছে! আগামীকাল আবার যোগ করতে পারবেন।"),
+                            backgroundColor: AppTheme.errorColor,
+                          ),
+                        );
+                      } else {
+                        _showAddMoneyDialog();
+                      }
+                    },
+                    icon: Icon(
+                      Icons.add,
+                      color: moneyProvider.hasAddedMoneyToday ? Colors.grey : AppTheme.primaryGreen,
+                    ),
                     label: Text(
                       "যোগ করুন",
-                      style: TextStyle(color: moneyProvider.hasAddedMoneyToday ? Colors.grey : AppTheme.primaryGreen),
+                      style: TextStyle(
+                        color: moneyProvider.hasAddedMoneyToday ? Colors.grey : AppTheme.primaryGreen,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.white,
@@ -212,12 +391,7 @@ class _MoneySaverScreenState extends ConsumerState<MoneySaverScreen> {
                 TextButton.icon(
                   onPressed: () {
                     if (moneyProvider.hasUnachievedDream) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text("অনুগ্রহ করে আগের স্বপ্নটি পূরণ করুন! এরপর নতুন স্বপ্ন যোগ করতে পারবেন।"),
-                          backgroundColor: AppTheme.errorColor,
-                        ),
-                      );
+                      _showUnachievedDreamDialog(moneyProvider);
                     } else {
                       _showAddDreamDialog();
                     }
@@ -238,25 +412,67 @@ class _MoneySaverScreenState extends ConsumerState<MoneySaverScreen> {
             ),
             const SizedBox(height: 16),
             
-            ...List.generate(moneyProvider.dreams.length, (index) {
-              final dream = moneyProvider.dreams[index];
-              final allocatedSavings = moneyProvider.getAllocatedSavings()[index];
-              return _buildWishlistCard(
-                context,
-                dream["title"],
-                dream["icon"],
-                dream["target"],
-                dream["color"],
-                allocatedSavings,
-              );
-            }),
+            if (moneyProvider.dreams.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(Icons.stars_rounded, color: Colors.white, size: 48),
+                    const SizedBox(height: 12),
+                    const Text(
+                      "কোনো স্বপ্ন যোগ করা নেই",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      "ধূমপান ছেড়ে আপনি কী অর্জন করতে চান? টাকা জমানো শুরু করতে প্রথমে আপনার স্বপ্নটি যোগ করুন!",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(
+                      onPressed: _showAddDreamDialog,
+                      icon: const Icon(Icons.add, color: AppTheme.primaryGreen),
+                      label: const Text(
+                        "প্রথম স্বপ্ন যোগ করুন",
+                        style: TextStyle(color: AppTheme.primaryGreen, fontWeight: FontWeight.bold),
+                      ),
+                      style: ElevatedButton.styleFrom(backgroundColor: Colors.white),
+                    ),
+                  ],
+                ),
+              )
+            else
+              ...List.generate(moneyProvider.dreams.length, (index) {
+                final dream = moneyProvider.dreams[index];
+                final allocatedSavings = moneyProvider.getAllocatedSavings()[index];
+                return _buildWishlistCard(
+                  context,
+                  index,
+                  dream["title"],
+                  dream["icon"],
+                  dream["target"],
+                  dream["color"],
+                  allocatedSavings,
+                );
+              }),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildWishlistCard(BuildContext context, String title, IconData icon, int targetAmount, Color color, int allocatedSavings) {
+  Widget _buildWishlistCard(BuildContext context, int index, String title, IconData icon, int targetAmount, Color color, int allocatedSavings) {
     double progress = 0.0;
     if (targetAmount > 0) {
       progress = allocatedSavings / targetAmount;
@@ -320,7 +536,10 @@ class _MoneySaverScreenState extends ConsumerState<MoneySaverScreen> {
                 ),
               ),
               if (isCompleted)
-                const Icon(Icons.check_circle, color: AppTheme.primaryGreen, size: 28),
+                const Padding(
+                  padding: EdgeInsets.only(right: 8.0),
+                  child: Icon(Icons.check_circle, color: AppTheme.primaryGreen, size: 28),
+                ),
             ],
           ),
           if (!isCompleted) ...[

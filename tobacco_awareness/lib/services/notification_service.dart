@@ -43,7 +43,7 @@ class NotificationService {
 
     // Android initialization settings
     const AndroidInitializationSettings androidSettings =
-        AndroidInitializationSettings('@mipmap/launcher_icon');
+        AndroidInitializationSettings('@drawable/ic_notification');
 
     // iOS initialization settings
     const DarwinInitializationSettings iosSettings =
@@ -120,8 +120,9 @@ class NotificationService {
       playSound: true,
       enableVibration: true,
       styleInformation: const DefaultStyleInformation(true, true),
-      icon: '@mipmap/launcher_icon',
-      color: const Color(0xFF2E7D32),
+      icon: '@drawable/ic_notification',
+      largeIcon: const DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
+      color: const Color(0xFF198754),
     );
 
     const iosDetails = DarwinNotificationDetails(

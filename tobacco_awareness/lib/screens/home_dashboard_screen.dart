@@ -7,6 +7,7 @@ import '../services/hive_helper.dart';
 import '../providers/money_saver_provider.dart';
 import '../providers/check_in_provider.dart';
 import '../providers/gamification_provider.dart';
+import '../providers/quit_plan_provider.dart';
 import 'quit_plan_screen.dart';
 import 'daily_check_in_screen.dart';
 import 'sos_emergency_screen.dart';
@@ -56,6 +57,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
       ref.read(moneySaverProvider).loadSavingsData(),
       ref.read(checkInProvider).loadCheckInStatus(),
       ref.read(gamificationProvider).loadGamificationData(),
+      ref.read(quitPlanProvider).loadGoalStatus(),
     ]);
   }
 

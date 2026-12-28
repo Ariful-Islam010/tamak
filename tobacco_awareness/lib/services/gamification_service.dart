@@ -65,7 +65,7 @@ class GamificationService {
 
       if (userId != 'guest' && BackendService.token != null) {
         await http.post(
-          Uri.parse('${BackendService.baseUrl}/api/gamification/sync'),
+          Uri.parse('${BackendService.baseUrl}/api/gamification'),
           headers: BackendService.headers(),
           body: jsonEncode(stats.toJson()),
         ).timeout(const Duration(seconds: 5));

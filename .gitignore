@@ -50,10 +50,12 @@ desktop.ini
 
 # --- Build / Release ---
 *.zip
+*.tar.gz
 *.rar
 *.apk
 *.aab
 *.ipa
+tobacco_awareness/android/app/upload_certificate.pem
 
 # --- Supabase CLI cache ---
 tobacco_awareness/supabase/.temp/

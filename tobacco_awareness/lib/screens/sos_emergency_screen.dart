@@ -76,6 +76,7 @@ class _SosEmergencyScreenState extends State<SosEmergencyScreen>
     final waterDoneDate = await prefs.getSetting('water_done_date');
     final walkingDoneDate = await prefs.getSetting('walking_done_date');
     
+    if (!mounted) return;
     setState(() {
       _waterDone = waterDoneDate == today;
       _walkingDone = walkingDoneDate == today;
@@ -175,6 +176,7 @@ class _SosEmergencyScreenState extends State<SosEmergencyScreen>
   }
 
   void _startBreathing() {
+    _logSosToBackend('breathing');
     setState(() {
       _mode = _Mode.breathing;
       _breathPhase = 0;

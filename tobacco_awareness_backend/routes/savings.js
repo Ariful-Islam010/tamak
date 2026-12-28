@@ -7,7 +7,13 @@ const { requireAuth } = require('../middleware/auth');
 router.get('/', requireAuth, async (req, res) => {
   try {
     const userId = req.user.sub;
-    const result = await query('SELECT * FROM savings_logs WHERE user_id = $1', [userId]);
+    const result = await query(
+      `SELECT id, user_id, amount::numeric as amount, created_at 
+       FROM savings_logs 
+       WHERE user_id = $1 
+       ORDER BY created_at DESC`,
+      [userId]
+    );
     return res.json(result.rows);
   } catch (error) {
     return res.status(500).json({ detail: error.message });
@@ -18,16 +24,16 @@ router.get('/', requireAuth, async (req, res) => {
 router.post('/', requireAuth, async (req, res) => {
   try {
     const userId = req.user.sub;
-    const body = req.body;
-    body.user_id = body.user_id || userId;
+    const amount = Number(req.body.amount);
 
-    const keys = Object.keys(body);
-    const values = Object.values(body);
-    const placeholders = keys.map((_, i) => `$${i + 1}`).join(', ');
-    
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 10000) {
+      return res.status(400).json({ detail: 'Valid amount between 1 and 10000 is required' });
+    }
+
+    // Secure parameterized query with enforced authenticated user_id
     const result = await query(
-      `INSERT INTO savings_logs (${keys.join(', ')}) VALUES (${placeholders}) RETURNING *`,
-      values
+      'INSERT INTO savings_logs (user_id, amount) VALUES ($1, $2) RETURNING *',
+      [userId, amount]
     );
     return res.json(result.rows);
   } catch (error) {

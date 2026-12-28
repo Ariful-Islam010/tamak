@@ -171,6 +171,8 @@ class AuthService extends ChangeNotifier {
 
   Future<void> _setupNotificationsAndWelcome() async {
     try {
+      final enabled = HiveHelper().getBool('notifications_enabled') ?? true;
+      if (!enabled) return;
       final permission = await NotificationService().requestPermission();
       if (permission) {
         await NotificationService().scheduleAllDailyNotifications(
@@ -470,6 +472,19 @@ class AuthService extends ChangeNotifier {
             if (needsEmailUpdate) {
               final updated = _currentUser!.copyWith(email: resolvedEmail);
               _currentUser = updated;
+              final fullCacheBody = {
+                'id': userId,
+                'email': resolvedEmail,
+                'display_name': updated.displayName,
+                'photo_url': updated.photoUrl,
+                'educational_info': updated.educationalInfo,
+                'plan_duration': updated.planDuration,
+                'quit_date': updated.quitDate?.toIso8601String(),
+                'ai_quit_plan': updated.aiQuitPlan,
+                'age': updated.age,
+                'gender': updated.gender,
+                'updated_at': DateTime.now().toIso8601String(),
+              };
               final body2 = {
                 'id': userId,
                 'email': resolvedEmail,
@@ -477,7 +492,7 @@ class AuthService extends ChangeNotifier {
               };
               await HiveHelper().saveSetting(
                 'cached_user_profile_$userId',
-                jsonEncode(body2),
+                jsonEncode(fullCacheBody),
               );
               try {
                 await http

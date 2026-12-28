@@ -14,6 +14,7 @@ class MoneySaverProvider extends ChangeNotifier {
   int _totalSavings = 0;
   List<Map<String, dynamic>> _dreams = [];
   bool _hasAddedMoneyToday = false;
+  bool _isTestMode = false;
 
   int get totalSavings => _totalSavings;
   List<Map<String, dynamic>> get dreams => _dreams;
@@ -48,14 +49,20 @@ class MoneySaverProvider extends ChangeNotifier {
     loadSavingsData();
   }
 
-  MoneySaverProvider.testable();
+  MoneySaverProvider.testable() : _isTestMode = true;
 
   void setTestData({
     required int totalSavings,
     required List<Map<String, dynamic>> dreams,
+    bool hasAddedMoneyToday = false,
   }) {
     _totalSavings = totalSavings;
     _dreams = dreams;
+    _hasAddedMoneyToday = hasAddedMoneyToday;
+  }
+
+  void resetDailyFlagForTest() {
+    _hasAddedMoneyToday = false;
   }
 
   Future<void> loadSavingsData() async {
@@ -88,9 +95,16 @@ class MoneySaverProvider extends ChangeNotifier {
       if (userId != 'guest' && BackendService.token != null) {
         final records = await MoneySaverService().fetchSavings();
         if (records.isNotEmpty) {
-          int sum = records.fold(0, (prev, element) => prev + element.amount.toInt());
+          int sum = records.fold(0, (prev, element) => prev + element.amount.round());
           _totalSavings = sum;
           await prefs.saveInt('total_savings_$userId', _totalSavings);
+          final addedTodayOnServer = records.any(
+            (r) => TimeUtils.getBstDateString(r.date) == today,
+          );
+          if (addedTodayOnServer) {
+            _hasAddedMoneyToday = true;
+            await prefs.saveSetting('last_money_added_date_$userId', today);
+          }
         }
 
         final goals = await MoneySaverService().fetchGoals();
@@ -100,7 +114,7 @@ class MoneySaverProvider extends ChangeNotifier {
             "icon": Icons.star,
             "target": g.targetAmount > MoneySaverService.maxAmountLimit ? MoneySaverService.maxAmountLimit : g.targetAmount,
             "color": AppTheme.primaryBlue,
-          }).toList();
+          }).where((d) => (d["title"] as String).isNotEmpty && (d["target"] as int) > 0).toList();
 
           final dreamsEncoded = _dreams.map((e) => {
             "title": e["title"],
@@ -144,15 +158,50 @@ class MoneySaverProvider extends ChangeNotifier {
     // Cap amount at max 10,000 TK limit
     int safeAmount = amount > MoneySaverService.maxAmountLimit ? MoneySaverService.maxAmountLimit : amount;
     if (safeAmount > 0) {
+      // Set synchronously BEFORE any await to guard against double-tap race conditions
+      _hasAddedMoneyToday = true;
       _totalSavings += safeAmount;
+
+      if (_isTestMode) {
+        notifyListeners();
+        return true;
+      }
 
       final userId = BackendService.userId ?? 'guest';
       final today = TimeUtils.todayBstDateString;
       final prefs = HiveHelper();
       await prefs.saveSetting('last_money_added_date_$userId', today);
-      _hasAddedMoneyToday = true;
 
-      await MoneySaverService().addMoneySaved(safeAmount);
+      final saved = await MoneySaverService().addMoneySaved(safeAmount);
+      if (!saved) {
+        // Revert optimistic update on 4xx rejection
+        _totalSavings -= safeAmount;
+        _hasAddedMoneyToday = false;
+        await prefs.removeSetting('last_money_added_date_$userId');
+        notifyListeners();
+        return false;
+      }
+
+      // Sync each dream's updated allocation progress to backend
+      try {
+        final allocations = getAllocatedSavings();
+        for (int i = 0; i < _dreams.length; i++) {
+          final dream = _dreams[i];
+          final title = dream["title"] as String? ?? '';
+          final target = dream["target"] as int? ?? 0;
+          final allocated = allocations[i];
+          if (title.isNotEmpty && target > 0) {
+            await MoneySaverService().syncGoalProgress(
+              title: title,
+              targetAmount: target,
+              currentAmount: allocated,
+              isCompleted: allocated >= target,
+            );
+          }
+        }
+      } catch (e) {
+        debugPrint("Error syncing goal progress after addMoney: $e");
+      }
 
       await _saveData();
       notifyListeners();
@@ -177,10 +226,25 @@ class MoneySaverProvider extends ChangeNotifier {
       "color": color,
     });
 
-    await MoneySaverService().addGoal(title: title.trim(), targetAmount: safeTarget);
+    if (!_isTestMode) {
+      await MoneySaverService().addGoal(title: title.trim(), targetAmount: safeTarget);
+      await _saveData();
+    }
 
-    await _saveData();
     notifyListeners();
     return true;
+  }
+
+  /// Delete a dream/goal by index
+  Future<void> deleteDream(int index) async {
+    if (index >= 0 && index < _dreams.length) {
+      final removed = _dreams.removeAt(index);
+      final title = removed["title"] as String? ?? '';
+      if (title.isNotEmpty) {
+        await MoneySaverService().deleteGoal(title: title);
+      }
+      await _saveData();
+      notifyListeners();
+    }
   }
 }

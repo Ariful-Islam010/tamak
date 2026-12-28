@@ -67,7 +67,7 @@ class MoneySaverService {
     final userId = BackendService.userId ?? 'guest';
     if (userId != 'guest' && BackendService.token != null) {
       try {
-        await http.post(
+        final response = await http.post(
           Uri.parse('${BackendService.baseUrl}/api/savings'),
           headers: BackendService.headers(),
           body: jsonEncode({
@@ -75,6 +75,19 @@ class MoneySaverService {
             'amount': safeAmount,
           }),
         ).timeout(const Duration(seconds: 8));
+        if (response.statusCode == 200 || response.statusCode == 201) {
+          return true;
+        } else if (response.statusCode >= 500) {
+          debugPrint("Server error (${response.statusCode}). Queueing savings log for offline sync.");
+          await SyncService().queueSavings(
+            userId: userId,
+            amount: safeAmount.toDouble(),
+          );
+          return true;
+        } else {
+          debugPrint("MoneySaverService.addMoneySaved failed: ${response.statusCode} ${response.body}");
+          return false;
+        }
       } on SocketException catch (_) {
         debugPrint("No internet. Queueing savings log for offline sync.");
         await SyncService().queueSavings(
@@ -116,6 +129,55 @@ class MoneySaverService {
         ).timeout(const Duration(seconds: 8));
       } catch (e) {
         debugPrint("MoneySaverService.addGoal error: $e");
+      }
+    }
+    return true;
+  }
+
+  /// Sync goal progress (current_amount & is_completed) to backend
+  Future<bool> syncGoalProgress({
+    required String title,
+    required int targetAmount,
+    required int currentAmount,
+    required bool isCompleted,
+  }) async {
+    final userId = BackendService.userId ?? 'guest';
+    if (userId == 'guest' || BackendService.token == null) return false;
+    try {
+      final response = await http.post(
+        Uri.parse('${BackendService.baseUrl}/api/goals'),
+        headers: BackendService.headers(),
+        body: jsonEncode({
+          'user_id': userId,
+          'title': title,
+          'target_amount': targetAmount,
+          'current_amount': currentAmount,
+          'is_completed': isCompleted,
+          'icon_name': 'star',
+        }),
+      ).timeout(const Duration(seconds: 8));
+      return response.statusCode == 200 || response.statusCode == 201;
+    } catch (e) {
+      debugPrint("MoneySaverService.syncGoalProgress error: $e");
+      return false;
+    }
+  }
+
+  /// Delete a goal by title
+  Future<bool> deleteGoal({required String title}) async {
+    final userId = BackendService.userId ?? 'guest';
+    if (userId != 'guest' && BackendService.token != null) {
+      try {
+        await http.delete(
+          Uri.parse('${BackendService.baseUrl}/api/goals'),
+          headers: BackendService.headers(),
+          body: jsonEncode({
+            'user_id': userId,
+            'title': title,
+          }),
+        ).timeout(const Duration(seconds: 8));
+      } catch (e) {
+        debugPrint("MoneySaverService.deleteGoal error: $e");
       }
     }
     return true;

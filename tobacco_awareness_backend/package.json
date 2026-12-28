@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
+    "build": "node --check server.js && node --check admin/index.js && node --check routes/auth.js && node --check routes/savings.js && node --check routes/goals.js && node --check routes/checkins.js && node --check routes/gamification.js && node --check routes/chat.js && node --check routes/profile.js && node --check routes/upload.js && node --check routes/ai.js",
     "test": "jest --testPathPattern=tests/"
   },
   "dependencies": {

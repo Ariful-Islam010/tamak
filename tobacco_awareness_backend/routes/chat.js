@@ -6,8 +6,8 @@ const { requireAuth } = require('../middleware/auth');
 // GET /api/chat/messages
 router.get('/messages', requireAuth, async (req, res) => {
   try {
-    const limit = Math.min(parseInt(req.query.limit || '50', 10), 100);
-    const offset = parseInt(req.query.offset || '0', 10);
+    const limit = Math.min(Math.max(parseInt(req.query.limit || '50', 10) || 50, 1), 100);
+    const offset = Math.max(parseInt(req.query.offset || '0', 10) || 0, 0);
 
     const result = await query(`
       SELECT p.id, p.sender_id, p.content, p.image_url, p.created_at,

@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "82683276860-dmq989lbc6s4bs6gmrj246tpe6ccf95m.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ariful010a.tobacco_awareness",
+            "certificate_hash": "a9136dc89ab534e60d04bd03d9c3443016038928"
+          }
+        },
+        {
           "client_id": "82683276860-ofnkkjdamfo1jaia1o3hkk7lubqc01p3.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

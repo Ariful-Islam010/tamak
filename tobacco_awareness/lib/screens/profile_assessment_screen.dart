@@ -6,6 +6,7 @@ import '../services/auth_service.dart';
 import '../services/groq_ai_service.dart';
 import '../providers/quit_plan_provider.dart';
 import '../utils/fallback_constants.dart';
+import '../utils/number_utils.dart';
 import 'home_dashboard_screen.dart';
 
 
@@ -85,7 +86,7 @@ class _ProfileAssessmentScreenState extends ConsumerState<ProfileAssessmentScree
         }
         return true;
       case 2: // Age - MUST be entered
-        final age = int.tryParse(_ageController.text.trim());
+        final age = NumberUtils.tryParse(_ageController.text.trim());
         if (age == null || age < 7 || age > 100) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -101,7 +102,7 @@ class _ProfileAssessmentScreenState extends ConsumerState<ProfileAssessmentScree
         return _selectedGender != null;
       case 4: // Plan duration
         if (_isCustomDuration) {
-          final customVal = int.tryParse(_customDurationController.text.trim());
+          final customVal = NumberUtils.tryParse(_customDurationController.text.trim());
           if (customVal == null || customVal <= 0 || customVal > 365) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
@@ -208,9 +209,10 @@ class _ProfileAssessmentScreenState extends ConsumerState<ProfileAssessmentScree
     );
 
     // Generate AI Plan
+    final safeAge = NumberUtils.tryParse(_ageController.text) ?? 19;
     String? aiPlan = await GroqAiService.generateQuitPlan(
       durationInDays: _selectedDuration ?? 7,
-      age: _ageController.text,
+      age: safeAge.toString(),
       gender: _selectedGender ?? "পুরুষ",
     );
 
@@ -234,7 +236,7 @@ class _ProfileAssessmentScreenState extends ConsumerState<ProfileAssessmentScree
         planDuration: _selectedDuration ?? 7,
         quitDate: _selectedDate,
         aiQuitPlan: aiPlan,
-        age: int.tryParse(_ageController.text) ?? 19,
+        age: NumberUtils.tryParse(_ageController.text) ?? 19,
         gender: _selectedGender ?? "পুরুষ",
       );
       await authService.updateUserData(updatedUser);
@@ -598,7 +600,7 @@ class _ProfileAssessmentScreenState extends ConsumerState<ProfileAssessmentScree
                 keyboardType: TextInputType.number,
                 autofocus: true,
                 onChanged: (val) {
-                  final d = int.tryParse(val.trim());
+                  final d = NumberUtils.tryParse(val.trim());
                   if (d != null && d > 0 && d <= 365) {
                     setState(() {
                       _selectedDuration = d;

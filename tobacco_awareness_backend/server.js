@@ -45,6 +45,9 @@ app.get('/', (req, res) => {
   res.json({ status: 'ok', message: 'Tobacco Awareness Node.js / Express.js Backend is running 🚀' });
 });
 
+// Trust first reverse proxy (Caddy/Nginx) for accurate client IP in rate limiters
+app.set('trust proxy', 1);
+
 const rateLimit = require('express-rate-limit');
 
 // Rate Limiters
@@ -87,13 +90,13 @@ if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
 app.use('/uploads', express.static(uploadsDir));
 
 app.use('/api/upload', uploadRouter);
-app.use('/api/ai', aiRouter);
 
 // Admin Dashboard & API Router
 app.use('/admin', adminRouter);
 
-server.listen(3000, '0.0.0.0', () => {
-  console.log(`🚀 Express.js & Socket.io backend listening on port 3000`);
+const PORT = config.PORT || 3000;
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`🚀 Express.js & Socket.io backend listening on port ${PORT}`);
 });
 
 module.exports = server;

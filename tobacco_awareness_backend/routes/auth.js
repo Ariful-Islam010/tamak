@@ -7,9 +7,14 @@ const { hashPassword, verifyPassword, generateToken } = require('../services/aut
 router.post('/signup', async (req, res) => {
   try {
     const { email, password } = req.body;
+
+    if (!email || typeof email !== 'string' || !email.trim() || !password || typeof password !== 'string') {
+      return res.status(400).json({ detail: 'Valid email and password are required' });
+    }
+    const cleanEmail = email.trim();
     
     // Check if user already exists
-    const existing = await query('SELECT id FROM users WHERE email = $1', [email]);
+    const existing = await query('SELECT id FROM users WHERE email = $1', [cleanEmail]);
     if (existing.rowCount > 0) {
       return res.status(400).json({ detail: 'User already exists' });
     }
@@ -17,7 +22,7 @@ router.post('/signup', async (req, res) => {
     const hashedPassword = await hashPassword(password);
     const result = await query(
       'INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id, email',
-      [email, hashedPassword]
+      [cleanEmail, hashedPassword]
     );
 
     const user = result.rows[0];
@@ -36,13 +41,21 @@ router.post('/signup', async (req, res) => {
 router.post('/signin', async (req, res) => {
   try {
     const { email, password } = req.body;
+
+    if (!email || typeof email !== 'string' || !email.trim() || !password || typeof password !== 'string') {
+      return res.status(400).json({ detail: 'Valid email and password are required' });
+    }
+    const cleanEmail = email.trim();
     
-    const result = await query('SELECT * FROM users WHERE email = $1', [email]);
+    const result = await query('SELECT * FROM users WHERE email = $1', [cleanEmail]);
     if (result.rowCount === 0) {
       return res.status(400).json({ detail: 'Invalid credentials' });
     }
 
     const user = result.rows[0];
+    if (!user.password_hash) {
+      return res.status(400).json({ detail: 'Invalid credentials' });
+    }
     const isValid = await verifyPassword(password, user.password_hash);
     if (!isValid) {
       return res.status(400).json({ detail: 'Invalid credentials' });

@@ -246,7 +246,6 @@ class GamificationProvider extends ChangeNotifier {
         final checkInsData =
             (stats['checkins'] as List<dynamic>?) ?? [];
         _totalCheckIns = checkInsData.length;
-        _calculateStreaksAndTree(checkInsData);
 
         _totalSavingsAmount = (stats['total_savings'] as num?)?.toInt() ?? 0;
         _planDuration = (stats['plan_duration'] as num?)?.toInt() ?? 7;
@@ -254,12 +253,19 @@ class GamificationProvider extends ChangeNotifier {
         _sosCount = (stats['sos_count'] as num?)?.toInt() ?? 0;
         _messagesCount = (stats['messages_count'] as num?)?.toInt() ?? 0;
 
+        // Calculate streaks & tree stage AFTER _planDuration is updated from backend
+        _calculateStreaksAndTree(checkInsData);
+
         // Load task completions from SQLite
         final planState = await HiveHelper().getQuitPlanState(userId);
         if (planState != null && planState['completed_task_dates'] != null) {
-          final List<dynamic> completedDates =
-              jsonDecode(planState['completed_task_dates']);
-          _completedTasksCount = completedDates.length;
+          try {
+            final List<dynamic> completedDates =
+                jsonDecode(planState['completed_task_dates']);
+            _completedTasksCount = completedDates.length;
+          } catch (_) {
+            _completedTasksCount = 0;
+          }
         } else {
           _completedTasksCount = 0;
         }

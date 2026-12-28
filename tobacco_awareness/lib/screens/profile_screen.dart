@@ -8,8 +8,14 @@ import '../theme/app_theme.dart';
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../services/backend_service.dart';
+import '../providers/money_saver_provider.dart';
+import '../providers/check_in_provider.dart';
+import '../providers/gamification_provider.dart';
+import '../providers/quit_plan_provider.dart';
+import '../providers/chat_provider.dart';
 import '../utils/error_utils.dart';
 import '../utils/profile_image_helper.dart';
+import '../utils/number_utils.dart';
 import 'auth_screen.dart';
 import 'privacy_security_screen.dart';
 import 'help_support_screen.dart';
@@ -238,156 +244,199 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final user = authService.currentUser;
     final nameController = TextEditingController(text: user?.displayName ?? "");
     final eduController = TextEditingController(text: user?.educationalInfo ?? "");
-    final ageController = TextEditingController(text: user?.age?.toString() ?? "");
-    String? selectedGender = user?.gender ?? "পুরুষ";
+    final ageController = TextEditingController(
+      text: user?.age != null ? user!.age.toString() : "",
+    );
+
+    // Normalize gender safely to prevent Dropdown assertion crash (Red Screen)
+    String selectedGender = "পুরুষ";
+    final currentGender = user?.gender?.trim().toLowerCase();
+    if (user?.gender == "মহিলা" || currentGender == "female") {
+      selectedGender = "মহিলা";
+    } else if (user?.gender == "অন্যান্য" || currentGender == "other") {
+      selectedGender = "অন্যান্য";
+    }
+
+    final formKey = GlobalKey<FormState>();
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) {
+      backgroundColor: Colors.transparent,
+      builder: (bottomSheetContext) {
         return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Padding(
+          builder: (modalContext, setModalState) {
+            return Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
               padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+                bottom: MediaQuery.of(modalContext).viewInsets.bottom + 24,
                 left: 24,
                 right: 24,
                 top: 24,
               ),
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(modalContext).size.height * 0.88,
+              ),
               child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "প্রোফাইল সম্পাদনা",
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.primaryGreen,
+                child: Form(
+                  key: formKey,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            "প্রোফাইল সম্পাদনা",
+                            style: Theme.of(modalContext).textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppTheme.primaryGreen,
+                                ),
                           ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: nameController,
-                      decoration: const InputDecoration(
-                        labelText: "নাম",
-                        prefixIcon: Icon(Icons.person),
+                          IconButton(
+                            icon: const Icon(Icons.close, color: Colors.grey),
+                            onPressed: () => Navigator.pop(bottomSheetContext),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: eduController,
-                      maxLength: 100,
-                      decoration: const InputDecoration(
-                        labelText: "শিক্ষাগত যোগ্যতা (সর্বোচ্চ ১০০ অক্ষর)",
-                        prefixIcon: Icon(Icons.school),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: ageController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: "বয়স",
-                        prefixIcon: Icon(Icons.calendar_today),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedGender,
-                      decoration: const InputDecoration(
-                        labelText: "লিঙ্গ",
-                        prefixIcon: Icon(Icons.wc),
-                      ),
-                      items: ["পুরুষ", "মহিলা", "অন্যান্য"]
-                          .map((g) => DropdownMenuItem(value: g, child: Text(g)))
-                          .toList(),
-                      onChanged: (val) {
-                        if (val != null) {
-                          setModalState(() => selectedGender = val);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: ElevatedButton(
-                        onPressed: () async {
-                          final nameText = nameController.text.trim();
-                          final ageText = ageController.text.trim();
-                          final int? ageVal = int.tryParse(ageText);
-
-                          if (nameText.length < 2 || nameText.length > 20) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text("নাম অন্তত ২ থেকে সর্বোচ্চ ২০ অক্ষরের হতে হবে!"),
-                                backgroundColor: AppTheme.errorColor,
-                              ),
-                            );
-                            return;
+                      const SizedBox(height: 16),
+                      // Name field with inline validation
+                      TextFormField(
+                        controller: nameController,
+                        decoration: const InputDecoration(
+                          labelText: "নাম *",
+                          hintText: "আপনার নাম লিখুন",
+                          prefixIcon: Icon(Icons.person),
+                        ),
+                        validator: (val) {
+                          final text = val?.trim() ?? "";
+                          if (text.isEmpty) {
+                            return "নাম প্রদান করা আবশ্যক!";
                           }
-
+                          if (text.length < 2 || text.length > 20) {
+                            return "নাম অন্তত ২ থেকে সর্বোচ্চ ২০ অক্ষরের হতে হবে!";
+                          }
+                          final nameRegex = RegExp(r"^[a-zA-Z\u0980-\u09FF\s\.]+$");
+                          if (!nameRegex.hasMatch(text)) {
+                            return "নামে কোনো সংখ্যা বা বিশেষ চিহ্ন ব্যবহার করা যাবে না!";
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      // Educational info field with inline validation
+                      TextFormField(
+                        controller: eduController,
+                        maxLength: 100,
+                        decoration: const InputDecoration(
+                          labelText: "শিক্ষাগত যোগ্যতা *",
+                          hintText: "যেমন: এসএসসি / এইচএসসি / স্নাতক",
+                          prefixIcon: Icon(Icons.school),
+                        ),
+                        validator: (val) {
+                          final text = val?.trim() ?? "";
+                          if (text.isEmpty) {
+                            return "শিক্ষাগত তথ্য প্রদান করা আবশ্যক!";
+                          }
+                          if (text.length < 2 || text.length > 100) {
+                            return "শিক্ষাগত তথ্য ২ থেকে ১০০ অক্ষরের মধ্যে হতে হবে!";
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      // Age field with Bengali + English numeral support & inline validation
+                      TextFormField(
+                        controller: ageController,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: "বয়স (৭ - ১০০ বছর) *",
+                          hintText: "যেমন: ১৬ বা ২০",
+                          prefixIcon: Icon(Icons.calendar_today),
+                        ),
+                        validator: (val) {
+                          final text = val?.trim() ?? "";
+                          if (text.isEmpty) {
+                            return "বয়স প্রদান করা আবশ্যক!";
+                          }
+                          final ageVal = NumberUtils.tryParse(text);
                           if (ageVal == null || ageVal < 7 || ageVal > 100) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text("সঠিক বয়স টাইপ করুন (৭ থেকে ১০০ বছর)!"),
-                                backgroundColor: AppTheme.errorColor,
-                              ),
-                            );
-                            return;
+                            return "সঠিক বয়স লিখুন (৭ থেকে ১০০ বছরের মধ্যে)!";
                           }
-
-                          final eduText = eduController.text.trim();
-                          if (eduText.length > 100) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text("শিক্ষাগত তথ্য ১০০ অক্ষরের বেশি হতে পারবে না!"),
-                                backgroundColor: AppTheme.errorColor,
-                              ),
-                            );
-                            return;
-                          }
-
-                          if (user != null) {
-                            final updatedUser = user.copyWith(
-                              displayName: nameText,
-                              educationalInfo: eduController.text.trim().isNotEmpty ? eduController.text.trim() : null,
-                              age: ageVal,
-                              gender: selectedGender,
-                              aiQuitPlan: user.aiQuitPlan,
-                            );
-                            await authService.updateUserData(updatedUser);
-                            if (context.mounted) {
-                              Navigator.pop(context);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text("প্রোফাইল সফলভাবে আপডেট করা হয়েছে!"), backgroundColor: AppTheme.primaryGreen),
-                              );
-                            }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedGender,
+                        decoration: const InputDecoration(
+                          labelText: "লিঙ্গ",
+                          prefixIcon: Icon(Icons.wc),
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: "পুরুষ", child: Text("পুরুষ")),
+                          DropdownMenuItem(value: "মহিলা", child: Text("মহিলা")),
+                          DropdownMenuItem(value: "অন্যান্য", child: Text("অন্যান্য")),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) {
+                            setModalState(() => selectedGender = val);
                           }
                         },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primaryGreen,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        ),
-                        child: const Text("সংরক্ষণ করুন", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 24),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed: () async {
+                            if (!formKey.currentState!.validate()) {
+                              return;
+                            }
+
+                            final nameText = nameController.text.trim();
+                            final eduText = eduController.text.trim();
+                            final ageVal = NumberUtils.tryParse(ageController.text.trim());
+
+                            if (ageVal == null) {
+                              return;
+                            }
+
+                            if (user != null) {
+                              final updatedUser = user.copyWith(
+                                displayName: nameText,
+                                educationalInfo: eduText.isNotEmpty ? eduText : null,
+                                age: ageVal,
+                                gender: selectedGender,
+                                aiQuitPlan: user.aiQuitPlan,
+                              );
+                              await authService.updateUserData(updatedUser);
+                              if (bottomSheetContext.mounted) {
+                                Navigator.pop(bottomSheetContext);
+                              }
+                            }
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.primaryGreen,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          ),
+                          child: const Text("সংরক্ষণ করুন", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
           },
         );
       },
-    ).whenComplete(() {
-      nameController.dispose();
-      eduController.dispose();
-      ageController.dispose();
-    });
+    );
   }
 
   void _showDeleteAccountDialog(BuildContext context) {
@@ -503,10 +552,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _executeAccountDeletion(BuildContext context) async {
     try {
       await ref.read(authServiceProvider).deleteAccount();
+      _invalidateUserProviders();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text("আপনার অ্যাকাউন্ট ও تمام ডেটা স্থায়ীভাবে মুছে ফেলা হয়েছে।"),
+            content: Text("আপনার অ্যাকাউন্ট ও সকল ডেটা স্থায়ীভাবে মুছে ফেলা হয়েছে।"),
             backgroundColor: Colors.red,
           ),
         );
@@ -522,6 +572,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         );
       }
     }
+  }
+
+  void _invalidateUserProviders() {
+    ref.invalidate(moneySaverProvider);
+    ref.invalidate(checkInProvider);
+    ref.invalidate(gamificationProvider);
+    ref.invalidate(quitPlanProvider);
+    ref.invalidate(chatProvider);
   }
 
   @override
@@ -592,23 +650,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ),
                           child: Hero(
                             tag: "profile-avatar",
-                            child: CircleAvatar(
-                              radius: 50,
-                              backgroundColor: AppTheme.primaryBlue.withValues(alpha: 0.1),
-                              backgroundImage: _localImageFile != null
-                                  ? FileImage(_localImageFile!) as ImageProvider
-                                  : (user?.photoUrl != null && user!.photoUrl!.isNotEmpty
-                                      ? NetworkImage(
-                                          user.photoUrl!.startsWith('/')
-                                              ? '${BackendService.baseUrl}${user.photoUrl!}'
-                                              : user.photoUrl!
-                                        )
-                                      : null),
-                              child: _isUploading
-                                  ? const CircularProgressIndicator(color: AppTheme.primaryBlue)
-                                  : (_localImageFile == null && (user?.photoUrl == null || user!.photoUrl!.isEmpty)
-                                      ? const Icon(Icons.person, size: 60, color: AppTheme.primaryBlue)
-                                      : null),
+                            child: Builder(
+                              builder: (context) {
+                                final avatarImage = ProfileImageHelper.getProfileImageProvider(
+                                  user?.photoUrl,
+                                  localFilePath: _localImageFile?.path,
+                                );
+                                return CircleAvatar(
+                                  radius: 50,
+                                  backgroundColor: AppTheme.primaryBlue.withValues(alpha: 0.1),
+                                  backgroundImage: avatarImage,
+                                  child: _isUploading
+                                      ? const CircularProgressIndicator(color: AppTheme.primaryBlue)
+                                      : (avatarImage == null
+                                          ? const Icon(Icons.person, size: 60, color: AppTheme.primaryBlue)
+                                          : null),
+                                );
+                              },
                             ),
                           ),
                         ),
@@ -652,6 +710,34 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
+                    ),
+                  ],
+                  if (user?.age != null || user?.gender != null || (user?.educationalInfo != null && user!.educationalInfo!.isNotEmpty)) ...[
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        if (user?.age != null)
+                          _buildProfileInfoChip(
+                            Icons.calendar_today_outlined,
+                            "বয়স: ${NumberUtils.toBengali(user!.age)} বছর",
+                            const Color(0xFF2563EB),
+                          ),
+                        if (user?.gender != null && user!.gender!.isNotEmpty)
+                          _buildProfileInfoChip(
+                            Icons.wc_outlined,
+                            user.gender!,
+                            const Color(0xFF7C3AED),
+                          ),
+                        if (user?.educationalInfo != null && user!.educationalInfo!.isNotEmpty)
+                          _buildProfileInfoChip(
+                            Icons.school_outlined,
+                            user.educationalInfo!,
+                            const Color(0xFF059669),
+                          ),
+                      ],
                     ),
                   ],
                 ],
@@ -734,6 +820,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   child: ElevatedButton.icon(
                     onPressed: () async {
                       await authService.signOut();
+                      _invalidateUserProviders();
                       if (context.mounted) {
                         Navigator.pushAndRemoveUntil(
                           context,
@@ -765,6 +852,36 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ],
           ),
         ),
+    );
+  }
+
+  Widget _buildProfileInfoChip(IconData icon, String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

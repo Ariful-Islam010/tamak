@@ -16,6 +16,7 @@ class _DailyCheckInScreenState extends ConsumerState<DailyCheckInScreen>
   final TextEditingController _reflectionController = TextEditingController();
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
+  bool _isSubmitting = false;
 
   final List<Map<String, String>> _moods = [
     {"emoji": "😁", "label": "অসাধারণ"},
@@ -325,7 +326,7 @@ class _DailyCheckInScreenState extends ConsumerState<DailyCheckInScreen>
                             width: double.infinity,
                             height: 54,
                             child: ElevatedButton(
-                              onPressed: () async {
+                              onPressed: _isSubmitting ? null : () async {
                                 final messenger = ScaffoldMessenger.of(context);
                                 final navigator = Navigator.of(context);
 
@@ -354,6 +355,7 @@ class _DailyCheckInScreenState extends ConsumerState<DailyCheckInScreen>
                                   return;
                                 }
 
+                                setState(() => _isSubmitting = true);
                                 try {
                                   await ref.read(checkInProvider).submitCheckIn(
                                     note: noteText.isNotEmpty ? noteText : null,
@@ -371,6 +373,10 @@ class _DailyCheckInScreenState extends ConsumerState<DailyCheckInScreen>
                                     messenger.showSnackBar(SnackBar(
                                         backgroundColor: Colors.red,
                                         content: Text("চেক-ইন ব্যর্থ হয়েছে: $errStr")));
+                                  }
+                                } finally {
+                                  if (mounted) {
+                                    setState(() => _isSubmitting = false);
                                   }
                                 }
                               },
